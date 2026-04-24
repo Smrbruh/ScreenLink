@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ScreenLink — Оптическая передача данных</title>
+    <style>
+        :root {
+            --bg: #0a0a0f;
+            --panel: #12121a;
+            --accent: #00e5ff;
+            --accent2: #ff0055;
+            --text: #e0e0e0;
+            --text2: #888;
+            --border: #1e1e30;
+            --success: #00ff88;
+            --warning: #ffaa00;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        /* ==================== КОНТЕЙНЕР ==================== */
+        .app {
+            width: 100%;
+            max-width: 700px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            padding: 25px;
+            position: relative;
+            z-index: 2;
+        }
+
+        /* ==================== ЗАГОЛОВОК ==================== */
+        .header {
+            text-align: center;
+        }
+
+        .header .logo {
+            font-size: 38px;
+            font-weight: 900;
+            letter-spacing: 6px;
+            background: linear-gradient(135deg, var(--accent), #00b8ff, var(--accent2));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 6px;
+        }
+
+        .header .subtitle {
+            font-size: 13px;
+            color: var(--text2);
+            letter-spacing: 4px;
+            text-transform: uppercase;
+        }
+
+        /* ==================== ПАНЕЛИ ==================== */
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 22px;
+        }
+
+        .panel-title {
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            color: var(--accent);
+            margin-bottom: 15px;
+        }
+
+        /* ==================== РЕЖИМ ПЕРЕДАТЧИКА ==================== */
+        #transmitter-panel {
+            border-color: var(--accent);
+            box-shadow: 0 0 30px rgba(0, 229, 255, 0.08);
+        }
+
+        #tx-status {
+            font-size: 13px;
+            color: var(--text2);
+            margin-bottom: 10px;
+        }
+
+        #tx-status .dot {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 6px;
+            background: #444;
+        }
+        #tx-status .dot.active {
+            background: var(--accent);
+            box-shadow: 0 0 12px var(--accent);
+            animation: pulse 0.5s infinite;
+        }
+        @keyframes pulse {
+            0%,
+            100% {
+                box-shadow: 0 0 8px var(--accent);
+            }
+            50% {
+                box-shadow: 0 0 25px var(--accent);
+            }
+        }
+
+        #tx-canvas {
+            width: 100%;
+            height: 120px;
+            border-radius: 8px;
+            border: 2px solid var(--border);
+            margin-bottom: 12px;
+            display: block;
+            transition: border-color 0.3s;
+        }
+        #tx-canvas.transmitting {
+            border-color: var(--accent);
+            animation: borderGlow 0.2s infinite alternate;
+        }
+        @keyframes borderGlow {
+            from {
+                border-color: var(--accent);
+                box-shadow: 0 0 10px rgba(0, 229, 255, 0.3);
+            }
+            to {
+                border-color: #fff;
+                box-shadow: 0 0 30px rgba(0, 229, 255, 0.7);
+            }
+        }
+
+        .input-row {
+            display: flex;
+            gap: 10px;
+        }
+
+        #message-input {
+            flex: 1;
+            background: #0a0a12;
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 12px 16px;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 15px;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+        #message-input:focus {
+            border-color: var(--accent);
+        }
+
+        .btn {
+            background: var(--accent);
+            color: #000;
+            border: none;
+            padding: 12px 22px;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+        .btn:hover {
+            background: #fff;
+            box-shadow: 0 0 30px rgba(0, 229, 255, 0.5);
+        }
+        .btn:active {
+            transform: scale(0.96);
+        }
+        .btn.stop {
+            background: var(--accent2);
+            color: #fff;
+        }
+        .btn.stop:hover {
+            background: #ff3377;
+            box-shadow: 0 0 30px rgba(255, 0, 85, 0.5);
+        }
+
+        /* ==================== РЕЖИМ ПРИЁМНИКА ==================== */
+        #receiver-panel {
+            border-color: var(--success);
+            box-shadow: 0 0 30px rgba(0, 255, 136, 0.06);
+        }
+
+        #rx-video-container {
+            position: relative;
+            width: 100%;
+            height: 200px;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 2px solid var(--border);
+            margin-bottom: 12px;
+            background: #000;
+        }
+
+        #rx-video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        #rx-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: none;
+        }
+
+        #rx-reticle {
+            width: 80px;
+            height: 80px;
+            border: 3px dashed var(--success);
+            border-radius: 50%;
+            animation: reticlePulse 1.5s infinite;
+        }
+        @keyframes reticlePulse {
+            0%,
+            100% {
+                transform: scale(1);
+                opacity: 0.8;
+            }
+            50% {
+                transform: scale(1.2);
+                opacity: 0.3;
+            }
+        }
+
+        #rx-output {
+            background: #0a0a12;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 15px;
+            min-height: 50px;
+            font-size: 16px;
+            word-break: break-all;
+            color: var(--success);
+            font-family: inherit;
+            margin-bottom: 10px;
+            max-height: 120px;
+            overflow-y: auto;
+        }
+
+        #rx-output .placeholder {
+            color: #333;
+        }
+
+        #rx-status {
+            font-size: 12px;
+            color: var(--text2);
+        }
+
+        /* ==================== КАСКАДНЫЕ ЧАСТИЦЫ НА ФОНЕ ==================== */
+        .bg-particles {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .bg-particle {
+            position: absolute;
+            border-radius: 50%;
+            background: var(--accent);
+            opacity: 0.15;
+            animation: drift linear infinite;
+        }
+        @keyframes drift {
+            0% {
+                transform: translateY(100vh) scale(0);
+                opacity: 0;
+            }
+            10% {
+                opacity: 0.2;
+            }
+            90% {
+                opacity: 0.1;
+            }
+            100% {
+                transform: translateY(-100vh) scale(1.5);
+                opacity: 0;
+            }
+        }
+
+        /* ==================== МОДАЛЬНОЕ ОКНО ==================== */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            z-index: 100;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+        .modal-overlay.visible {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal {
+            background: var(--panel);
+            border: 1px solid var(--accent);
+            border-radius: 16px;
+            padding: 30px;
+            text-align: center;
+            max-width: 400px;
+        }
+
+        .modal h2 {
+            font-size: 28px;
+            margin-bottom: 10px;
+            color: var(--accent);
+        }
+
+        .modal p {
+            color: var(--text2);
+            margin-bottom: 20px;
+            line-height: 1.6;
+        }
+
+        .modal .big-emoji {
+            font-size: 70px;
+            display: block;
+            animation: bounce 0.6s infinite alternate;
+        }
+        @keyframes bounce {
+            from {
+                transform: translateY(0);
+            }
+            to {
+                transform: translateY(-15px);
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Фоновые частицы -->
+    <div class="bg-particles" id="bg-particles"></div>
+
+    <!-- Модальное окно успеха -->
+    <div class="modal-overlay" id="success-modal">
+        <div class="modal">
+            <span class="big-emoji">📩</span>
+            <h2>ПЕРЕДАЧА УСПЕШНА!</h2>
+            <p id="success-message-text"></p>
+            <button class="btn" onclick="closeModal()">ОК</button>
+        </div>
+    </div>
+
+    <!-- Основной интерфейс -->
+    <div class="app">
+        <div class="header">
+            <div class="logo">SCREENLINK</div>
+            <div class="subtitle">Оптическая передача данных VLC v1.0</div>
+        </div>
+
+        <!-- ПАНЕЛЬ ПЕРЕДАТЧИКА (ноутбук) -->
+        <div class="panel" id="transmitter-panel">
+            <div class="panel-title">📡 Передатчик (ноутбук)</div>
+            <div id="tx-status"><span class="dot" id="tx-dot"></span> Статус: <span id="tx-state-text">Ожидание</span></div>
+            <canvas id="tx-canvas" width="640" height="120"></canvas>
+            <div class="input-row">
+                <input type="text" id="message-input" placeholder="Введи секретное сообщение..." maxlength="64">
+                <button class="btn" id="tx-btn" onclick="startTransmit()">СВЕТИТЬ</button>
+            </div>
+        </div>
+
+        <!-- ПАНЕЛЬ ПРИЁМНИКА (телефон) -->
+        <div class="panel" id="receiver-panel">
+            <div class="panel-title">📷 Приёмник (телефон)</div>
+            <div id="rx-video-container">
+                <video id="rx-video" autoplay playsinline></video>
+                <div id="rx-overlay"><div id="rx-reticle"></div></div>
+            </div>
+            <div id="rx-output"><span class="placeholder">Наведи камеру на мерцающий экран...</span></div>
+            <div id="rx-status">Готов к приёму</div>
+            <button class="btn" id="rx-btn" onclick="startReceive()" style="margin-top:10px; background: var(--success); color:#000;">НАЧАТЬ ПРИЁМ</button>
+        </div>
+    </div>
+
+    <script>
+        // =====================================================
+        //  SCREENLINK — ОПТИЧЕСКАЯ ПЕРЕДАЧА ДАННЫХ
+        //  Передаёт сообщение мерцанием экрана → камера читает
+        // =====================================================
+
+        // ========== ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ ==========
+        let txActive = false;
+        let txAnimationId = null;
+        let txMessage = '';
+        let txBits = [];
+        let txBitIndex = 0;
+        let txBitDuration = 60; // длительность одного бита в мс (регулирует скорость)
+        let txLastToggle = 0;
+        let txCurrentBit = 0;
+        let txPreambleSent = false;
+
+        let rxActive = false;
+        let rxStream = null;
+        let rxVideo = null;
+        let rxCanvas = null;
+        let rxCtx = null;
+        let rxAnimationId = null;
+        let rxSamples = [];
+        let rxLastSampleTime = 0;
+        let rxSampleInterval = 5; // замер яркости каждые N мс
+        let rxBits = [];
+        let rxBitStartTime = 0;
+        let rxCurrentByte = 0;
+        let rxBitCount = 0;
+        let rxMessage = '';
+        let rxPreambleDetected = false;
+        let rxPreamblePattern = [1, 0, 1, 0, 1, 0, 1, 0]; // 0xAA для синхронизации
+
+        // ========== ЭЛЕМЕНТЫ DOM ==========
+        const txCanvas = document.getElementById('tx-canvas');
+        const txCtx = txCanvas.getContext('2d');
+        const txDot = document.getElementById('tx-dot');
+        const txStateText = document.getElementById('tx-state-text');
+        const txBtn = document.getElementById('tx-btn');
+        const messageInput = document.getElementById('message-input');
+
+        const rxVideoEl = document.getElementById('rx-video');
+        const rxOutput = document.getElementById('rx-output');
+        const rxStatus = document.getElementById('rx-status');
+        const rxBtn = document.getElementById('rx-btn');
+        const successModal = document.getElementById('success-modal');
+        const successMessageText = document.getElementById('success-message-text');
+
+        // ========== ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ==========
+
+        // Преобразование строки в битовый массив
+        function stringToBits(str) {
+            const bits = [];
+            // Сначала отправляем длину сообщения (1 байт = до 255 символов)
+            const len = Math.min(str.length, 255);
+            for (let i = 7; i >= 0; i--) {
+                bits.push((len >> i) & 1);
+            }
+            // Затем само сообщение
+            for (let i = 0; i < len; i++) {
+                const charCode = str.charCodeAt(i);
+                for (let j = 7; j >= 0; j--) {
+                    bits.push((charCode >> j) & 1);
+                }
+            }
+            return bits;
+        }
+
+        // Преобразование битового массива в строку
+        function bitsToString(bits) {
+            if (bits.length < 8) return '';
+            // Читаем длину
+            let len = 0;
+            for (let i = 0; i < 8; i++) {
+                len = (len << 1) | bits[i];
+            }
+            if (len === 0 || 8 + len * 8 > bits.length) return '';
+            // Читаем символы
+            let str = '';
+            for (let i = 0; i < len; i++) {
+                let charCode = 0;
+                const offset = 8 + i * 8;
+                for (let j = 0; j < 8; j++) {
+                    charCode = (charCode << 1) | bits[offset + j];
+                }
+                str += String.fromCharCode(charCode);
+            }
+            return str;
+        }
+
+        // ========== ФОНОВЫЕ ЧАСТИЦЫ ==========
+        function createBgParticles() {
+            const container = document.getElementById('bg-particles');
+            for (let i = 0; i < 30; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'bg-particle';
+                const size = Math.random() * 4 + 2;
+                particle.style.width = size + 'px';
+                particle.style.height = size + 'px';
+                particle.style.left = Math.random() * 100 + '%';
+                particle.style.animationDuration = Math.random() * 12 + 8 + 's';
+                particle.style.animationDelay = Math.random() * 10 + 's';
+                container.appendChild(particle);
+            }
+        }
+        createBgParticles();
+
+        // ========== МОДАЛЬНОЕ ОКНО ==========
+        function showSuccessModal(message) {
+            successMessageText.textContent = 'Принято сообщение: «' + message + '»';
+            successModal.classList.add('visible');
+        }
+
+        function closeModal() {
+            successModal.classList.remove('visible');
+        }
+        // Закрытие по клику на оверлей
+        successModal.addEventListener('click', function(e) {
+            if (e.target === successModal) closeModal();
+        });
+
+        // ========== ПЕРЕДАТЧИК ==========
+
+        function drawTransmitterFrame(brightness) {
+            const w = txCanvas.width;
+            const h = txCanvas.height;
+            // Заливаем весь канвас одним цветом (максимальная площадь для детекции)
+            const value = Math.floor(brightness * 255);
+            txCtx.fillStyle = `rgb(${value}, ${value}, ${value})`;
+            txCtx.fillRect(0, 0, w, h);
+
+            // Добавляем полосы синхронизации по краям (улучшает детекцию)
+            if (brightness > 0.5) {
+                txCtx.fillStyle = '#000';
+                txCtx.fillRect(0, 0, w, 4);
+                txCtx.fillRect(0, h - 4, w, 4);
+            } else {
+                txCtx.fillStyle = '#fff';
+                txCtx.fillRect(0, 0, w, 4);
+                txCtx.fillRect(0, h - 4, w, 4);
+            }
+        }
+
+        function startTransmit() {
+            if (txActive) {
+                // Останавливаем передачу
+                stopTransmit();
+                return;
+            }
+
+            const message = messageInput.value.trim();
+            if (!message) {
+                alert('Введи сообщение для передачи!');
+                return;
+            }
+
+            txMessage = message;
+            // Формируем биты: преамбула + данные
+            const dataBits = stringToBits(message);
+            txBits = [...txPreamblePattern, ...txPreamblePattern, ...dataBits]; // двойная преамбула для надёжности
+            txBitIndex = 0;
+            txPreambleSent = false;
+            txCurrentBit = txBits[0];
+            txLastToggle = performance.now();
+            txActive = true;
+
+            // Обновляем UI
+            txCanvas.classList.add('transmitting');
+            txDot.classList.add('active');
+            txStateText.textContent = 'ПЕРЕДАЮ: «' + message + '»';
+            txBtn.textContent = 'СТОП';
+            txBtn.classList.add('stop');
+            messageInput.disabled = true;
+
+            // Рисуем первый кадр
+            drawTransmitterFrame(txCurrentBit);
+
+            // Запускаем цикл
+            function txLoop(timestamp) {
+                if (!txActive) return;
+
+                if (timestamp - txLastToggle >= txBitDuration) {
+                    txLastToggle = timestamp;
+                    txBitIndex++;
+
+                    if (txBitIndex >= txBits.length) {
+                        // Передача завершена — можно зациклить или остановить
+                        // Зацикливаем для демонстрации (чтобы приёмник успел поймать)
+                        txBitIndex = 0;
+                    }
+
+                    txCurrentBit = txBits[txBitIndex];
+                    drawTransmitterFrame(txCurrentBit);
+                }
+
+                txAnimationId = requestAnimationFrame(txLoop);
+            }
+
+            txAnimationId = requestAnimationFrame(txLoop);
+        }
+
+        function stopTransmit() {
+            txActive = false;
+            if (txAnimationId) {
+                cancelAnimationFrame(txAnimationId);
+                txAnimationId = null;
+            }
+            txCanvas.classList.remove('transmitting');
+            txDot.classList.remove('active');
+            txStateText.textContent = 'Ожидание';
+            txBtn.textContent = 'СВЕТИТЬ';
+            txBtn.classList.remove('stop');
+            messageInput.disabled = false;
+            drawTransmitterFrame(0); // Выключаем экран
+        }
+
+        // ========== ПРИЁМНИК ==========
+
+        async function startReceive() {
+            if (rxActive) {
+                stopReceive();
+                return;
+            }
+
+            try {
+                rxStream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        facingMode: 'environment',
+                        width: { ideal: 640 },
+                        height: { ideal: 480 },
+                        frameRate: { ideal: 30 }
+                    },
+                    audio: false
+                });
+                rxVideoEl.srcObject = rxStream;
+                await rxVideoEl.play();
+            } catch (err) {
+                alert('Не удалось получить доступ к камере: ' + err.message);
+                return;
+            }
+
+            // Создаём скрытый канвас для анализа кадров
+            rxCanvas = document.createElement('canvas');
+            rxCanvas.width = 320;
+            rxCanvas.height = 240;
+            rxCtx = rxCanvas.getContext('2d', { willReadFrequently: true });
+
+            rxActive = true;
+            rxBits = [];
+            rxCurrentByte = 0;
+            rxBitCount = 0;
+            rxMessage = '';
+            rxPreambleDetected = false;
+            rxLastSampleTime = performance.now();
+            rxSamples = [];
+
+            rxBtn.textContent = 'ОСТАНОВИТЬ ПРИЁМ';
+            rxBtn.style.background = '#ff0055';
+            rxBtn.style.color = '#fff';
+            rxOutput.innerHTML = '<span class="placeholder">Слушаю мерцание...</span>';
+            rxStatus.textContent = 'Приём активен — наведи камеру на передатчик';
+
+            function rxLoop(timestamp) {
+                if (!rxActive) return;
+
+                if (timestamp - rxLastSampleTime >= rxSampleInterval) {
+                    rxLastSampleTime = timestamp;
+
+                    // Захватываем кадр и анализируем яркость
+                    rxCtx.drawImage(rxVideoEl, 0, 0, rxCanvas.width, rxCanvas.height);
+                    const imageData = rxCtx.getImageData(
+                        Math.floor(rxCanvas.width * 0.3),
+                        Math.floor(rxCanvas.height * 0.3),
+                        Math.floor(rxCanvas.width * 0.4),
+                        Math.floor(rxCanvas.height * 0.4)
+                    );
+
+                    // Вычисляем среднюю яркость
+                    let totalBrightness = 0;
+                    for (let i = 0; i < imageData.data.length; i += 4) {
+                        // Взвешенная яркость (зелёный канал самый чувствительный)
+                        const r = imageData.data[i];
+                        const g = imageData.data[i + 1];
+                        const b = imageData.data[i + 2];
+                        totalBrightness += r * 0.299 + g * 0.587 + b * 0.114;
+                    }
+                    const avgBrightness = totalBrightness / (imageData.data.length / 4);
+                    const normalized = avgBrightness / 255; // 0..1
+
+                    // Определяем бит по порогу
+                    const bit = normalized > 0.55 ? 1 : 0;
+                    rxSamples.push({ bit, brightness: normalized, time: timestamp });
+
+                    // Ищем преамбулу в последних сэмплах
+                    if (!rxPreambleDetected && rxSamples.length >= rxPreamblePattern.length * 2) {
+                        const recent = rxSamples.slice(-rxPreamblePattern.length * 2);
+                        let match = true;
+                        for (let i = 0; i < rxPreamblePattern.length; i++) {
+                            if (recent[i * 2].bit !== rxPreamblePattern[i]) {
+                                match = false;
+                                break;
+                            }
+                        }
+                        if (match) {
+                            rxPreambleDetected = true;
+                            rxBits = [];
+                            rxCurrentByte = 0;
+                            rxBitCount = 0;
+                            rxSamples = [];
+                            rxStatus.textContent = '🔗 Синхронизация! Читаю данные...';
+                        }
+                    }
+
+                    // Если преамбула найдена, собираем биты
+                    if (rxPreambleDetected && rxSamples.length >= 2) {
+                        // Берём каждый второй сэмпл (чтобы избежать дребезга)
+                        const sample = rxSamples[rxSamples.length - 2];
+                        rxBits.push(sample.bit);
+
+                        // Пытаемся декодировать
+                        const decoded = bitsToString(rxBits);
+                        if (decoded && decoded !== rxMessage) {
+                            rxMessage = decoded;
+                            rxOutput.textContent = '📨 ' + rxMessage;
+                            rxStatus.textContent = '✅ Сообщение принято!';
+                            // Показываем модальное окно
+                            showSuccessModal(rxMessage);
+                            // Сбрасываем для приёма следующего сообщения
+                            rxPreambleDetected = false;
+                            rxBits = [];
+                            rxSamples = [];
+                        } else if (rxBits.length > 8 && !decoded) {
+                            // Если не декодируется — возможно, потеряли синхронизацию
+                            if (rxBits.length > 200) {
+                                rxPreambleDetected = false;
+                                rxBits = [];
+                                rxSamples = [];
+                                rxStatus.textContent = '⚠ Потеря синхронизации, ищу преамбулу...';
+                            }
+                        }
+
+                        // Обновляем статус
+                        if (rxPreambleDetected && !rxMessage) {
+                            rxStatus.textContent = 'Приём данных: ' + rxBits.length + ' бит...';
+                        }
+                    }
+
+                    // Очистка старых сэмплов
+                    if (rxSamples.length > 500) {
+                        rxSamples = rxSamples.slice(-300);
+                    }
+                }
+
+                rxAnimationId = requestAnimationFrame(rxLoop);
+            }
+
+            rxAnimationId = requestAnimationFrame(rxLoop);
+        }
+
+        function stopReceive() {
+            rxActive = false;
+            if (rxAnimationId) {
+                cancelAnimationFrame(rxAnimationId);
+                rxAnimationId = null;
+            }
+            if (rxStream) {
+                rxStream.getTracks().forEach(track => track.stop());
+                rxStream = null;
+            }
+            rxVideoEl.srcObject = null;
+            rxBtn.textContent = 'НАЧАТЬ ПРИЁМ';
+            rxBtn.style.background = '#00ff88';
+            rxBtn.style.color = '#000';
+            rxOutput.innerHTML = '<span class="placeholder">Наведи камеру на мерцающий экран...</span>';
+            rxStatus.textContent = 'Готов к приёму';
+            rxPreambleDetected = false;
+            rxBits = [];
+            rxSamples = [];
+            rxMessage = '';
+        }
+
+        // ========== ИНИЦИАЛИЗАЦИЯ ==========
+        drawTransmitterFrame(0);
+
+        console.log('%c🔦 SCREENLINK %c| Оптическая передача данных',
+            'font-size:18px; color:#00e5ff;', 'color:#fff;');
+        console.log('%c1. Открой эту страницу на ноутбуке и телефоне',
+            'color:#888;');
+        console.log('%c2. На ноутбуке введи сообщение и нажми "СВЕТИТЬ"',
+            'color:#888;');
+        console.log('%c3. На телефоне нажми "НАЧАТЬ ПРИЁМ" и наведи камеру на экран ноутбука',
+            'color:#888;');
+        console.log('%c4. Смотри как сообщение появляется на телефоне!',
+            'color:#0f0;');
+    </script>
+</body>
+</html>
